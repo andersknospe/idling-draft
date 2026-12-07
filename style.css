@@ -56,9 +56,12 @@ a:hover { text-decoration-thickness: 2px; }
 }
 
 /* Sidebar */
-aside { position: sticky; top: 72px; align-self: start; }
+aside { align-self: start; }  /* not sticky: with the photo and bio it is taller than a laptop screen */
+.portrait { display: block; width: 100%; height: auto; border-radius: 8px; margin: 0 0 18px; }
 h1 { font-weight: 600; font-size: 38px; line-height: 1.05; letter-spacing: -0.01em; margin: 0 0 16px; }
 .lede { font-size: 19px; line-height: 1.45; color: var(--soft); margin: 0 0 20px; }
+.bio { margin: 0 0 20px; }
+.bio p { font-size: 16.5px; line-height: 1.5; color: var(--soft); margin: 0 0 12px; }
 .contact { font-family: var(--sans); font-size: 15px; display: flex; flex-direction: column; gap: 6px; }
 
 /* Sections */
@@ -88,4 +91,5 @@ footer { font-family: var(--sans); font-size: 13px; color: var(--gray); }
   body { font-size: 18px; }
   h1 { font-size: 34px; }
   h3 { font-size: 22px; }
+  .portrait { max-width: 260px; }
 }
