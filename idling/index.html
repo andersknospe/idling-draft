@@ -13,7 +13,9 @@
   <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,400&family=Public+Sans:wght@400;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../style.css?v=b93eff32">
   <link rel="stylesheet" href="article.css?v=53668457">
-  <script>try { const t = localStorage.getItem("theme"); if (t === "dark" || t === "light") document.documentElement.dataset.theme = t; } catch (e) {}</script>
+  <script>  // dark by default (Anders, 2026-12-07); a reader's own toggle choice (localStorage "theme") wins
+    let t = null; try { t = localStorage.getItem("theme"); } catch (e) {}
+    document.documentElement.dataset.theme = (t === "light" || t === "dark") ? t : "dark";</script>
 </head>
 <body>
 <div class="article-wrap">
@@ -104,7 +106,7 @@
   <footer class="article-foot">© 2026 Anders Knospe</footer>
 </div>
 <script>
-(() => {  // dark-mode toggle: follows the system setting until clicked, then remembers the choice (localStorage "theme")
+(() => {  // dark-mode toggle: the page starts dark (head script); a click switches and remembers the choice (localStorage "theme")
   const b = document.getElementById("theme-toggle"), root = document.documentElement, mq = matchMedia("(prefers-color-scheme: dark)");
   const dark = () => root.dataset.theme ? root.dataset.theme === "dark" : mq.matches;
   const sync = () => { const d = dark(); b.dataset.dark = d; b.querySelector("span").textContent = d ? "Light mode" : "Dark mode"; };
