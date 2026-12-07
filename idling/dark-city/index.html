@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta name="robots" content="noindex">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One day of citizen idling tickets</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* Embedded in ../index.html. Data: day.json (one day of placed citizen tickets: [minute, x, y, spree]) and base.json
+   (land + arterial streets), both written by nyc-idling-bounty/scripts/81_web_article_assets.py. Coordinates are local
+   metres: x = (lon + 74.26) * 84300, y = (lat - 40.49) * 111000. */
+:root { --ink: #eceef1; --muted: #9aa2ac; --line: #262c34; --amber: #ffb24a; --panel: rgba(12, 15, 20, 0.86);
+  --ui: "Public Sans", -apple-system, Helvetica, Arial, sans-serif; color-scheme: dark; }
+html, body { height: 100%; margin: 0; background: #05070a; color: var(--ink); font: 13px/1.35 var(--ui); font-variant-numeric: tabular-nums; overflow: hidden; }
+[hidden] { display: none !important; }
+#wrap { position: absolute; inset: 0 0 52px 0; }
+canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; }
+canvas.zoomed { touch-action: none; cursor: grab; }
+canvas.dragging { cursor: grabbing; }
+.stats { position: absolute; top: 10px; left: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
+  padding: 8px 11px 10px; width: min(250px, calc(100% - 64px)); display: grid; gap: 4px; color: var(--muted); }
+.clock { font-size: 26px; font-weight: 700; color: var(--ink); line-height: 1.05; }
+.stats b { color: var(--ink); font-weight: 600; }
+.zoom { position: absolute; top: 10px; right: 10px; display: flex; flex-direction: column; gap: 4px; }
+button { font: 600 13px var(--ui); color: var(--ink); background: #12161c; border: 1px solid var(--line); border-radius: 5px; cursor: pointer; }
+button:hover { border-color: var(--muted); }
+:focus-visible { outline: 2px solid var(--amber); outline-offset: 1px; }
+.zoom button { width: 32px; height: 30px; font-size: 16px; line-height: 1; padding: 0; }
+.zoom button.fit { width: auto; padding: 0 7px; font-size: 12px; }
+.bottom { position: absolute; left: 0; right: 0; bottom: 0; height: 52px; display: flex; align-items: center; gap: 12px;
+  padding: 0 12px; box-sizing: border-box; border-top: 1px solid var(--line); background: #090c10; }
+.play { min-width: 78px; height: 32px; background: var(--amber); color: #1a1206; border-color: var(--amber); }
+.play:hover { border-color: #fff; }
+.slider { flex: 1; min-width: 0; position: relative; padding-bottom: 13px; }
+input[type=range] { width: 100%; margin: 0; accent-color: var(--amber); }
+.ticks { position: absolute; left: 0; right: 0; bottom: 0; height: 12px; font-size: 10.5px; color: var(--muted); }
+.ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); }
+@media (max-width: 480px) { .clock { font-size: 19px; } .stats { padding: 5px 8px 7px; width: 168px; font-size: 11.5px; gap: 2px; } .bottom { gap: 9px; padding: 0 9px; } .play { min-width: 66px; } }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="cv" role="img" aria-label="Map of New York City, dark except where citizen idling tickets were filmed on Feb. 10, 2025"></canvas>
+  <div class="stats" id="stats"></div>
+  <div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit" class="fit">Whole city</button></div>
+  <div class="loading" id="loading">Loading the map…</div>
+</div>
+<div class="bottom">
+  <button id="play" class="play">▶ Play</button>
+  <div class="slider"><input type="range" id="t" min="360" max="1439" step="1" value="360" aria-label="Time of day"><div class="ticks" id="ticks"></div></div>
+</div>
+<script>
+(() => {
+"use strict";
+const $ = id => document.getElementById(id);
+const cv = $("cv"), ctx = cv.getContext("2d"), wrap = $("wrap");
+const base = document.createElement("canvas"), bctx = base.getContext("2d");
+const CELL = 50, LIT = 100, T0 = 360, T1 = 1439, SPEED = 16, TAU = 10;   // SPEED = minutes of the day per second; TAU = fade time in minutes (was 20 until 2026-12-07)
+const LEDE = [469, 545];                                                    // label the lede morning (7:49-8:51 a.m.) in this window
+const S = { s: 0.02, cx: 0, cy: 0, W: 0, H: 0, dpr: 1, fit: 0.02, T: T0, playing: false, done: false,
+  tix: [], wk: [], segs: [], lede: [], box: null, home: null, land: [], streets: [], ext: null, unplaced: 0 };
+let G = null;
+
+const fmt = m => { m = Math.max(0, Math.min(1439.99, m)); const h = Math.floor(m / 60), mi = Math.floor(m % 60);
+  return `${h % 12 || 12}:${String(mi).padStart(2, "0")} ${h < 12 ? "a.m." : "p.m."}`; };
+const X = x => (x - S.cx) * S.s + S.W / 2, Y = y => S.H / 2 - (y - S.cy) * S.s;
+function decode(arr, q, start) { const n = (arr.length - start) / 2, out = new Float64Array(n * 2); let x = 0, y = 0;
+  for (let i = 0; i < n; i++) { x += arr[start + 2 * i]; y += arr[start + 2 * i + 1]; out[2 * i] = x * q; out[2 * i + 1] = y * q; } return out; }
+function bbox(p) { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
+  for (let i = 0; i < p.length; i += 2) { if (p[i] < a) a = p[i]; if (p[i] > c) c = p[i]; if (p[i + 1] < b) b = p[i + 1]; if (p[i + 1] > d) d = p[i + 1]; } return [a, b, c, d]; }
+function lb(arr, v) { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m].t < v) lo = m + 1; else hi = m; } return lo; }
+function sprite(stops) { const c = document.createElement("canvas"); c.width = c.height = 128; const g = c.getContext("2d");
+  const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); for (const [o, col] of stops) gr.addColorStop(o, col);
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return c; }
+const GLOW = sprite([[0, "rgba(255,244,220,1)"], [0.1, "rgba(255,206,120,0.95)"], [0.38, "rgba(240,140,40,0.4)"], [0.7, "rgba(170,80,10,0.12)"], [1, "rgba(120,50,0,0)"]]);
+const CORE = sprite([[0, "rgba(255,255,255,1)"], [0.22, "rgba(255,236,190,0.9)"], [0.6, "rgba(255,180,80,0.22)"], [1, "rgba(255,160,60,0)"]]);
+
+// ---------- base map ----------
+function resize() { const r = wrap.getBoundingClientRect(); S.dpr = window.devicePixelRatio || 1; S.W = r.width; S.H = r.height;
+  for (const c of [cv, base]) { c.width = Math.round(r.width * S.dpr); c.height = Math.round(r.height * S.dpr); }
+  if (S.ext) { const wasFit = Math.abs(S.s - S.fit) < 1e-9, wasHome = S.home && Math.abs(S.s - S.home.s) < 1e-9;
+    S.fit = fitScale(); if (S.box) S.home = homeView(); if (wasHome) goHome(); else if (wasFit || S.s < S.fit) fitView(); }
+  drawBase(); }
+function fitScale() { const [x0, y0, x1, y1] = S.ext; return Math.min(S.W / (x1 - x0), S.H / (y1 - y0)) * 0.97; }
+function fitView() { const [x0, y0, x1, y1] = S.ext; S.cx = (x0 + x1) / 2; S.cy = (y0 + y1) / 2 - 0.02 * (y1 - y0); S.s = fitScale(); }
+// default framing: a slight zoom (ZOOM x the whole-city view), centred most of the way toward the middle of the day's tickets
+function pctl(a, q) { const b = a.slice().sort((u, v) => u - v); return b[Math.min(b.length - 1, Math.max(0, Math.round(q * (b.length - 1))))]; }
+function tixBox() { const xs = S.tix.map(r => r.x), ys = S.tix.map(r => r.y); return [pctl(xs, .10), pctl(ys, .10), pctl(xs, .90), pctl(ys, .90)]; }
+const ZOOM = 1.35, PULL = 0.7;
+function homeView() { const [x0, y0, x1, y1] = S.box, [ex0, ey0, ex1, ey1] = S.ext;
+  const ccx = (ex0 + ex1) / 2, ccy = (ey0 + ey1) / 2, tcx = (x0 + x1) / 2, tcy = (y0 + y1) / 2;
+  return { cx: ccx + PULL * (tcx - ccx), cy: ccy + PULL * (tcy - ccy), s: S.fit * ZOOM }; }
+function goHome() { S.cx = S.home.cx; S.cy = S.home.cy; S.s = S.home.s; }
+function drawBase() {
+  const c = bctx; c.setTransform(S.dpr, 0, 0, S.dpr, 0, 0); c.fillStyle = "#05070a"; c.fillRect(0, 0, S.W, S.H);
+  if (S.land.length) {
+    const vx0 = S.cx - S.W / 2 / S.s, vx1 = S.cx + S.W / 2 / S.s, vy0 = S.cy - S.H / 2 / S.s, vy1 = S.cy + S.H / 2 / S.s;
+    const vis = b => b[2] >= vx0 && b[0] <= vx1 && b[3] >= vy0 && b[1] <= vy1;
+    c.fillStyle = "#141920"; c.beginPath();
+    for (const L of S.land) { if (!vis(L.b)) continue; const p = L.p; c.moveTo(X(p[0]), Y(p[1]));
+      for (let i = 2; i < p.length; i += 2) c.lineTo(X(p[i]), Y(p[i + 1])); c.closePath(); }
+    c.fill("evenodd");
+    c.strokeStyle = "#222935"; c.lineWidth = S.s > 0.3 ? 1.8 : 0.8; c.lineJoin = "round"; c.lineCap = "round"; c.beginPath();
+    for (const st of S.streets) { if (!vis(st.b)) continue; const p = st.p; c.moveTo(X(p[0]), Y(p[1]));
+      for (let i = 2; i < p.length; i += 2) c.lineTo(X(p[i]), Y(p[i + 1])); }
+    c.stroke();
+  }
+  cv.classList.toggle("zoomed", !!S.home && S.s > S.home.s * 1.05);
+  draw();
+}
+
+// ---------- "lit so far" grid: a 50 m cell is lit once a ticket is filmed within 100 m ----------
+function buildGrid() {
+  const [x0, y0, x1, y1] = S.ext; const w = Math.ceil((x1 - x0) / CELL), h = Math.ceil((y1 - y0) / CELL);
+  const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d");
+  g.fillStyle = "#fff"; g.beginPath();
+  for (const L of S.land) { const p = L.p; g.moveTo((p[0] - x0) / CELL, (y1 - p[1]) / CELL);
+    for (let i = 2; i < p.length; i += 2) g.lineTo((p[i] - x0) / CELL, (y1 - p[i + 1]) / CELL); g.closePath(); }
+  g.fill("evenodd");
+  const d = g.getImageData(0, 0, w, h).data, land = new Uint8Array(w * h); let n = 0;
+  for (let i = 0; i < w * h; i++) if (d[4 * i + 3] > 127) { land[i] = 1; n++; }
+  const fc = document.createElement("canvas"); fc.width = w; fc.height = h;
+  const disk = [], r = Math.ceil(LIT / CELL);
+  for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (Math.hypot(dx, dy) * CELL <= LIT) disk.push([dx, dy]);
+  G = { x0, y1, w, h, land, nland: n, cov: new Uint8Array(w * h), ncov: 0, fc, fx: fc.getContext("2d"), upto: 0, disk };
+}
+function resetCov() { G.cov.fill(0); G.ncov = 0; G.upto = 0; G.fx.clearRect(0, 0, G.w, G.h); }
+function advanceCov(T) {
+  if (G.upto > 0 && S.tix[G.upto - 1].t > T) resetCov();
+  G.fx.fillStyle = "rgb(255,170,70)";
+  while (G.upto < S.tix.length && S.tix[G.upto].t <= T) {
+    const r = S.tix[G.upto++]; const gx = Math.floor((r.x - G.x0) / CELL), gy = Math.floor((G.y1 - r.y) / CELL);
+    for (const [dx, dy] of G.disk) { const x = gx + dx, y = gy + dy; if (x < 0 || y < 0 || x >= G.w || y >= G.h) continue;
+      const i = y * G.w + x; if (G.cov[i]) continue; G.cov[i] = 1; if (G.land[i]) { G.ncov++; G.fx.fillRect(x, y, 1, 1); } } }
+}
+
+// ---------- the day's light sources ----------
+function buildDay(day) {
+  S.tix = day.t.map(r => ({ t: r[0], x: r[1], y: r[2], ch: r[3] })).sort((a, b) => a.t - b.t);
+  S.unplaced = day.unplaced;
+  S.lede = S.tix.filter(r => r.ch === day.lede_spree && r.t >= LEDE[0] && r.t <= LEDE[1] - 10);
+  const by = new Map(); for (const r of S.tix) if (r.ch >= 0) { if (!by.has(r.ch)) by.set(r.ch, []); by.get(r.ch).push(r); }
+  S.segs = []; const wk = [];
+  for (const g of by.values()) { if (g.length < 2) continue;
+    for (let i = 1; i < g.length; i++) { const a = g[i - 1], b = g[i]; if (b.t <= a.t) continue; S.segs.push({ a, b });
+      const d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.max(2, Math.ceil(d / 40));
+      for (let k = 1; k < n; k++) { const f = k / n; wk.push({ t: a.t + (b.t - a.t) * f, x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f }); } } }
+  S.wk = wk.sort((p, q) => p.t - q.t);
+  resetCov();
+}
+
+// ---------- draw ----------
+function draw() {
+  const T = S.T;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1; ctx.drawImage(base, 0, 0);
+  ctx.setTransform(S.dpr, 0, 0, S.dpr, 0, 0);
+  if (!G || !S.tix.length) return;
+  advanceCov(T);
+  ctx.imageSmoothingEnabled = true; ctx.globalAlpha = 0.34;
+  ctx.drawImage(G.fc, X(G.x0), Y(G.y1), G.w * CELL * S.s, G.h * CELL * S.s); ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = "lighter";
+  const horizon = TAU * 5, R = Math.max(12, Math.min(50, 220 * S.s));
+  const off = (px, py, r) => px < -r || py < -r || px > S.W + r || py > S.H + r;
+  { const r = R * 0.55;
+    for (let i = lb(S.wk, T - horizon), i1 = lb(S.wk, T + 1e-9); i < i1; i++) { const p = S.wk[i]; const px = X(p.x), py = Y(p.y);
+      if (off(px, py, r)) continue; ctx.globalAlpha = 0.26 * Math.exp(-(T - p.t) / TAU); ctx.drawImage(GLOW, px - r, py - r, 2 * r, 2 * r); } }
+  for (let i = lb(S.tix, T - horizon), i1 = lb(S.tix, T + 1e-9); i < i1; i++) { const p = S.tix[i];
+    const age = T - p.t, fl = age < 2 ? 1.5 : 1, r = R * fl, px = X(p.x), py = Y(p.y); if (off(px, py, r)) continue;
+    ctx.globalAlpha = Math.min(1, 0.85 * fl * Math.exp(-age / TAU)); ctx.drawImage(GLOW, px - r, py - r, 2 * r, 2 * r); }
+  { const r = Math.max(4, R * 0.42); ctx.globalAlpha = 0.95;
+    for (const { a, b } of S.segs) { if (a.t > T || b.t <= T) continue; const f = (T - a.t) / (b.t - a.t);
+      const px = X(a.x + (b.x - a.x) * f), py = Y(a.y + (b.y - a.y) * f); if (off(px, py, r)) continue;
+      ctx.drawImage(CORE, px - r, py - r, 2 * r, 2 * r); } }
+  ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
+  // label the lede morning while it is under way
+  if (T >= LEDE[0] && T <= LEDE[1] && S.lede.length) {
+    const seen = S.lede.filter(r => r.t <= T), p = seen.length ? seen[seen.length - 1] : S.lede[0];
+    const px = X(p.x), py = Y(p.y), lx = px - 26, ly = py - 34;
+    ctx.strokeStyle = "rgba(255,255,255,0.75)"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(px - 3, py - 4); ctx.lineTo(lx + 2, ly + 4); ctx.stroke();
+    ctx.font = "600 12px " + getComputedStyle(document.body).fontFamily; ctx.textAlign = "right"; ctx.textBaseline = "bottom";
+    const txt = "The route at the top of the story", w = ctx.measureText(txt).width;
+    ctx.fillStyle = "rgba(5,7,10,0.8)"; ctx.fillRect(lx - w - 4, ly - 15, w + 8, 18);
+    ctx.fillStyle = "#fff"; ctx.fillText(txt, lx, ly);
+  }
+  const shown = lb(S.tix, T + 1e-9);
+  $("stats").innerHTML = `<div class="clock">${fmt(T)}</div>
+    <div><b>${shown.toLocaleString()}</b> of ${S.tix.length.toLocaleString()} tickets filmed so far</div>`;
+}
+
+// ---------- time & play ----------
+function setT(t, redraw = true) { S.T = Math.max(T0, Math.min(T1, t)); $("t").value = Math.floor(S.T); if (redraw) draw(); }
+let last = null;
+function frame(ts) { if (!S.playing) { last = null; return; }
+  if (last !== null) { setT(S.T + (ts - last) / 1000 * SPEED, false); if (S.T >= T1) { setPlaying(false); S.done = true; $("play").textContent = "↺ Replay"; } }
+  last = ts; draw(); if (S.playing) requestAnimationFrame(frame); }
+function setPlaying(on) { S.playing = on; $("play").textContent = on ? "❚❚ Pause" : "▶ Play";
+  if (on) { if (S.T >= T1) setT(T0, false); last = null; requestAnimationFrame(frame); } }
+$("play").onclick = () => setPlaying(!S.playing);
+$("t").addEventListener("input", e => { setPlaying(false); setT(+e.target.value); });
+$("ticks").innerHTML = (innerWidth < 480 ? [360, 720, 1080] : [360, 540, 720, 900, 1080, 1260]).map(m =>
+  `<span style="left:${((m - T0) / (T1 - T0) * 100).toFixed(2)}%${m === T0 ? ";transform:none" : ""}">${m === 720 ? "noon" : fmt(m).replace(":00", "")}</span>`).join("");
+
+// ---------- zoom & pan (buttons, mouse drag, pinch-style ctrl+wheel; plain wheel scrolls the page) ----------
+function zoomAt(mx, my, f) { const wx = S.cx + (mx - S.W / 2) / S.s, wy = S.cy - (my - S.H / 2) / S.s;
+  S.s = Math.max(S.fit, Math.min(1.5, S.s * f)); S.cx = wx - (mx - S.W / 2) / S.s; S.cy = wy + (my - S.H / 2) / S.s; drawBase(); }
+cv.addEventListener("wheel", e => { if (!e.ctrlKey) return; e.preventDefault(); const r = cv.getBoundingClientRect();
+  zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * 0.01)); }, { passive: false });
+let drag = null;
+cv.addEventListener("pointerdown", e => { if (e.pointerType !== "mouse" && !(S.home && S.s > S.home.s * 1.05)) return;
+  drag = { x: e.clientX, y: e.clientY }; cv.setPointerCapture(e.pointerId); cv.classList.add("dragging"); });
+cv.addEventListener("pointermove", e => { if (!drag) return; S.cx -= (e.clientX - drag.x) / S.s; S.cy += (e.clientY - drag.y) / S.s;
+  drag = { x: e.clientX, y: e.clientY }; drawBase(); });
+const endDrag = () => { drag = null; cv.classList.remove("dragging"); };
+cv.addEventListener("pointerup", endDrag); cv.addEventListener("pointercancel", endDrag);
+$("zin").onclick = () => zoomAt(S.W / 2, S.H / 2, 1.7); $("zout").onclick = () => zoomAt(S.W / 2, S.H / 2, 1 / 1.7);
+$("zfit").onclick = () => { const whole = Math.abs(S.s - S.fit) < 1e-9; if (whole) goHome(); else fitView();
+  $("zfit").textContent = whole ? "Whole city" : "Zoom back in"; drawBase(); };
+window.addEventListener("resize", resize);
+
+// ---------- boot: load, then play once the map is mostly on screen (unless the reader prefers reduced motion) ----------
+(async () => {
+  resize();
+  const [b, day] = await Promise.all([fetch("base.json").then(r => r.json()), fetch("day.json").then(r => r.json())]);
+  S.land = b.land.map(a => { const p = decode(a, b.q, 0); return { p, b: bbox(p) }; });
+  S.streets = b.streets.map(a => { const p = decode(a, b.q, 1); return { p, b: bbox(p) }; });
+  const bb = S.land.map(L => L.b); S.ext = [Math.min(...bb.map(v => v[0])), Math.min(...bb.map(v => v[1])), Math.max(...bb.map(v => v[2])), Math.max(...bb.map(v => v[3]))];
+  S.fit = fitScale(); fitView(); buildGrid(); buildDay(day); S.box = tixBox(); S.home = homeView(); goHome();
+  $("loading").hidden = true;
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (still) { setT(T1, false); }
+  drawBase();
+  if (!still && "IntersectionObserver" in window) {
+    const io = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting && !S.playing && !S.done && S.T === T0) { setPlaying(true); io.disconnect(); } },
+      { threshold: 0.6 });
+    io.observe(document.body);
+  }
+})().catch(e => { $("loading").hidden = false; $("loading").textContent = "Could not load the map: " + e.message; });
+})();
+</script>
+</body>
+</html>
