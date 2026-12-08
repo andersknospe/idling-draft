@@ -87,6 +87,47 @@ mark.todo { background: #fff1a8; color: #4d3b00; font-family: var(--sans); font-
 .route-tip .co { font-weight: 700; }
 .route-tip p + .when { margin-top: 7px; }
 
+/* ---------- scroll version of the route map (scroll.html; build.py fig_route_scroll) ----------
+   The map sticks while one card per stop scrolls past; JS sets how much of the line is drawn and which dots/labels show.
+   Hidden states apply only under .js, so without JavaScript the full map shows. Wide screens: cards in a left column.
+   Phones (< 860px): the map sits at the top of the screen and the cards slide up from below it. */
+.rs { position: relative; margin-top: 8px; }
+.rs-graphic { position: sticky; top: 0; height: 100vh; height: 100svh; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.rs-svg, .rs-status { width: min(100%, calc((100vh - 96px) * var(--ar))); width: min(100%, calc((100svh - 96px) * var(--ar))); }
+.rs-svg { height: auto; }
+.rs-status { display: flex; align-items: baseline; gap: 14px; margin-bottom: 8px; font-variant-numeric: tabular-nums; color: var(--soft); font-size: 14px; }
+.rs-clock { font-size: 22px; font-weight: 700; color: var(--ink); min-width: 4.6em; }
+.rs-fines { margin-left: auto; font-weight: 600; color: var(--accent-text); }
+.rs-card { padding: 12px 15px; background: var(--bg); border: 1px solid var(--hair); border-left: 3px solid var(--hair); border-radius: 4px; transition: opacity 0.25s, border-color 0.25s; }
+.rs-card p { margin: 0; }
+.rs-card .when { color: var(--gray); font-size: 13.5px; }
+.rs-card .co { font-weight: 700; font-size: 16.5px; margin: 1px 0 3px; }
+.rs-step.cur .rs-card { border-left-color: var(--accent); }
+.rs-svg .rs-head { fill: var(--ink); stroke: var(--map-land); stroke-width: 2; opacity: 0; }
+.rs-svg .rs-head.on { opacity: 1; }
+.rs-svg .rs-dot .dot { fill: var(--accent); stroke: var(--map-water); stroke-width: 2; transition: r 0.2s, opacity 0.3s; }
+.rs-svg .rs-dot.cur .dot { r: 9; stroke: var(--ink); }
+.js .rs-svg .rs-dot, .js .rs-svg [data-stop], .js .rs-svg .rs-start, .js .rs-svg .rs-end { opacity: 0; transition: opacity 0.35s; }
+.js .rs-svg .rs-dot.on, .js .rs-svg [data-stop].on, .js .rs-svg .rs-start.on, .js .rs-svg .rs-end.on { opacity: 1; }
+@media (min-width: 860px) {
+  .rs { display: grid; grid-template-columns: 290px 1fr; column-gap: 40px; }
+  .rs-graphic { grid-column: 2; grid-row: 1; align-self: start; }
+  .rs-steps { grid-column: 1; grid-row: 1; padding: 42vh 0 48vh; }
+  .rs-step { min-height: 62vh; }
+  .js .rs-step:not(.cur) .rs-card { opacity: 0.45; }
+}
+@media (max-width: 859px) {
+  .rs-graphic { justify-content: flex-start; padding-top: 10px; }
+  .rs-svg, .rs-status { width: min(100%, calc(58vh * var(--ar))); width: min(100%, calc(58svh * var(--ar))); }
+  .rs-status { font-size: 13px; gap: 10px; } .rs-clock { font-size: 19px; }
+  .rs-steps { position: relative; z-index: 2; margin-top: -100vh; margin-top: -100svh; padding: 96svh 0 30svh; pointer-events: none; }
+  .rs-step { min-height: 36svh; }  /* about the height of the space under the map, so a card is always on screen */
+  .rs-card { max-width: 440px; margin: 0 auto; pointer-events: auto; box-shadow: 0 2px 12px rgba(0, 0, 0, 0.25); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rs-card, .rs-svg .rs-dot .dot, .js .rs-svg .rs-dot, .js .rs-svg [data-stop], .js .rs-svg .rs-start, .js .rs-svg .rs-end { transition: none; }
+}
+
 /* ---------- HTML column charts ---------- */
 .chart .panels { display: grid; grid-template-columns: 1.7fr 1fr; grid-template-areas: "t1 t2" "c1 c2"; column-gap: 32px; margin-top: 12px; align-items: end; }
 .t1 { grid-area: t1; } .t2 { grid-area: t2; } .c1 { grid-area: c1; } .c2 { grid-area: c2; }
