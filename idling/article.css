@@ -3,12 +3,12 @@
    pixels run #ffe260-#ffd27a). Tried 2026-12-07; before that #ffb24a (the replay's play button), and originally the orange
    light #d0461b / dark #ef6a3c. Light mode uses a deeper gold (#c48800) so bars keep 3:1 contrast on white (pale gold is 1.4:1);
    --accent-text is for words drawn in the accent color (4.5:1+). */
-:root { --accent: #c48800; --accent-text: #8a5c00; --accent-soft: rgba(196, 136, 0, 0.16); --axis: #bdbdbd; --tipbg: #1a1a1a; --tipink: #fff; }
+:root { --punch: #b23a2a; --accent: #c48800; --accent-text: #8a5c00; --accent-soft: rgba(196, 136, 0, 0.16); --axis: #bdbdbd; --tipbg: #1a1a1a; --tipink: #fff; }
 /* dark versions: system dark mode unless the toggle chose light, or the toggle chose dark (see ../style.css) */
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) { --accent: #ffd27a; --accent-text: #ffd27a; --accent-soft: rgba(255, 210, 122, 0.2); --axis: #4a4a4a; --tipbg: #f2f2f2; --tipink: #111; }
+  :root:not([data-theme="light"]) { --punch: #ff9a85; --accent: #ffd27a; --accent-text: #ffd27a; --accent-soft: rgba(255, 210, 122, 0.2); --axis: #4a4a4a; --tipbg: #f2f2f2; --tipink: #111; }
 }
-:root[data-theme="dark"] { --accent: #ffd27a; --accent-text: #ffd27a; --accent-soft: rgba(255, 210, 122, 0.2); --axis: #4a4a4a; --tipbg: #f2f2f2; --tipink: #111; }
+:root[data-theme="dark"] { --punch: #ff9a85; --accent: #ffd27a; --accent-text: #ffd27a; --accent-soft: rgba(255, 210, 122, 0.2); --axis: #4a4a4a; --tipbg: #f2f2f2; --tipink: #111; }
 
 .article-wrap { max-width: 680px; margin: 0 auto; padding: 28px 20px 64px; }
 .site-head { font-family: var(--sans); font-size: 15px; font-weight: 600; padding-bottom: 14px; border-bottom: 1px solid var(--hair);
@@ -103,7 +103,8 @@ mark.todo { background: #fff1a8; color: #4d3b00; font-family: var(--sans); font-
 .rs-card .when { color: var(--gray); font-size: 13.5px; }
 .rs-card .co { font-weight: 700; font-size: 16.5px; margin: 1px 0 3px; }
 .rs-step.cur .rs-card { border-left-color: var(--accent); }
-.rs-card .rs-punch { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }  /* last card's payoff phrase */
+.rs-card .rs-punch { font-style: italic; color: var(--punch); }  /* last card's payoff phrase. --punch = soft coral, tried 2026-12-14
+   (Anders: italics + a pastel red next to the gold); light mode uses a deeper red for 4.5:1 contrast on white */
 .rs-svg .rs-head { fill: var(--ink); stroke: var(--map-land); stroke-width: 2; opacity: 0; }
 .rs-svg .rs-head.on { opacity: 1; }
 .rs-svg .rs-dot .dot { fill: var(--accent); stroke: var(--map-water); stroke-width: 2; transition: r 0.2s, opacity 0.3s; }
