@@ -109,19 +109,30 @@ mark.todo { background: #fff1a8; color: #4d3b00; font-family: var(--sans); font-
 .rs-svg .rs-dot.cur .dot { r: 9; stroke: var(--ink); }
 .js .rs-svg .rs-dot, .js .rs-svg [data-stop], .js .rs-svg .rs-start, .js .rs-svg .rs-end { opacity: 0; transition: opacity 0.35s; }
 .js .rs-svg .rs-dot.on, .js .rs-svg [data-stop].on, .js .rs-svg .rs-start.on, .js .rs-svg .rs-end.on { opacity: 1; }
+/* The scroll figure is wider than the text, but its title, subtitle and source line stay on the text column, and the
+   cards + map are sized to the map and centered on the text column, so the figure overhangs both sides evenly. */
+.fig-route-scroll { margin-top: 3em; }
+.fig-route-scroll > .fig-title, .fig-route-scroll > .fig-sub, .fig-route-scroll > .fig-src, .fig-route-scroll > .fig-data { max-width: min(640px, calc(100% - 16px)); margin-left: auto; margin-right: auto; }
 @media (min-width: 860px) {
-  .rs { display: grid; grid-template-columns: 290px 1fr; column-gap: 40px; }
-  .rs-graphic { grid-column: 2; grid-row: 1; align-self: start; }
+  .rs { display: grid; grid-template-columns: 260px min(calc(100% - 296px), calc((100vh - 72px) * var(--ar))); grid-template-columns: 260px min(calc(100% - 296px), calc((100svh - 72px) * var(--ar))); justify-content: center; column-gap: 36px; }
+  .rs-graphic { grid-column: 2; grid-row: 1; align-self: start; justify-content: flex-start; padding-top: 14px; }
+  .rs-svg, .rs-status { width: 100%; }
   .rs-steps { grid-column: 1; grid-row: 1; padding: 42vh 0 48vh; }
-  .rs-step { min-height: 62vh; }
+  .rs-step { min-height: 40vh; }  /* scroll distance per stop; was 62vh (Anders 2026-12-14: more sensitive) */
   .js .rs-step:not(.cur) .rs-card { opacity: 0.45; }
+}
+@media (min-width: 1280px) {
+  /* Room for the cards in the left margin: the map is centered under the text (same center, at most the text's width),
+     and an empty third column the same width as the cards keeps it centered. */
+  .fig-route-scroll.wide { width: calc(100vw - 48px); }
+  .rs { grid-template-columns: 260px min(640px, calc((100vh - 72px) * var(--ar))) 260px; grid-template-columns: 260px min(640px, calc((100svh - 72px) * var(--ar))) 260px; }
 }
 @media (max-width: 859px) {
   .rs-graphic { justify-content: flex-start; padding-top: 10px; }
   .rs-svg, .rs-status { width: min(100%, calc(58vh * var(--ar))); width: min(100%, calc(58svh * var(--ar))); }
   .rs-status { font-size: 13px; gap: 10px; } .rs-clock { font-size: 19px; }
   .rs-steps { position: relative; z-index: 2; margin-top: -100vh; margin-top: -100svh; padding: 96svh 0 30svh; pointer-events: none; }
-  .rs-step { min-height: 36svh; }  /* about the height of the space under the map, so a card is always on screen */
+  .rs-step { min-height: 30svh; }  /* scroll distance per stop; a little under the space below the map, so a card is always on screen (was 36svh) */
   .rs-card { max-width: 440px; margin: 0 auto; pointer-events: auto; box-shadow: 0 2px 12px rgba(0, 0, 0, 0.25); }
 }
 @media (prefers-reduced-motion: reduce) {
