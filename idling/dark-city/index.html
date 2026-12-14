@@ -179,12 +179,19 @@ function draw() {
   // label the lede morning while it is under way
   if (T >= LEDE[0] && T <= LEDE[1] && S.lede.length) {
     const seen = S.lede.filter(r => r.t <= T), p = seen.length ? seen[seen.length - 1] : S.lede[0];
-    const px = X(p.x), py = Y(p.y), lx = px - 26, ly = py - 34;
-    ctx.strokeStyle = "rgba(255,255,255,0.75)"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(px - 3, py - 4); ctx.lineTo(lx + 2, ly + 4); ctx.stroke();
-    ctx.font = "600 12px " + getComputedStyle(document.body).fontFamily; ctx.textAlign = "right"; ctx.textBaseline = "bottom";
-    const txt = "The route at the top of the story", w = ctx.measureText(txt).width;
-    ctx.fillStyle = "rgba(5,7,10,0.8)"; ctx.fillRect(lx - w - 4, ly - 15, w + 8, 18);
-    ctx.fillStyle = "#fff"; ctx.fillText(txt, lx, ly);
+    const px = X(p.x), py = Y(p.y), ly = py - 34;
+    ctx.font = "600 12px " + getComputedStyle(document.body).fontFamily; ctx.textBaseline = "bottom";
+    // the label sits up and to the left of the walk; on narrow screens (phones) it would run off the left edge,
+    // so it wraps onto two lines, and if even that doesn't fit it moves to the right of the walk
+    const one = ["The route at the top of the story"], two = ["The route at the", "top of the story"];
+    const width = ls => Math.max(...ls.map(t => ctx.measureText(t).width));
+    const lines = px - 26 - width(one) - 4 >= 6 ? one : two, w = width(lines), right = px - 26 - w - 4 < 6;
+    const lx = right ? px + 26 : px - 26, h = 15 * lines.length + 3;
+    ctx.strokeStyle = "rgba(255,255,255,0.75)"; ctx.lineWidth = 1; ctx.beginPath();
+    ctx.moveTo(px + (right ? 3 : -3), py - 4); ctx.lineTo(lx + (right ? -2 : 2), ly + 4); ctx.stroke();
+    ctx.textAlign = right ? "left" : "right";
+    ctx.fillStyle = "rgba(5,7,10,0.8)"; ctx.fillRect(right ? lx - 4 : lx - w - 4, ly - h + 3, w + 8, h);
+    ctx.fillStyle = "#fff"; lines.forEach((t, i) => ctx.fillText(t, lx, ly - 15 * (lines.length - 1 - i)));
   }
   const shown = lb(S.tix, T + 1e-9);
   $("stats").innerHTML = `<div class="clock">${fmt(T)}</div>
