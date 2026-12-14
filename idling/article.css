@@ -177,7 +177,7 @@ mark.todo { background: #fff1a8; color: #4d3b00; font-family: var(--sans); font-
 .mk.right span { left: 4px; }
 .mk.left span { right: 4px; text-align: right; }
 
-.fig-data { margin-top: 8px; font-size: 13px; color: var(--gray); }
+.fig-data { margin-top: 8px; font-size: 13px; color: var(--gray); overflow-x: auto; }  /* wide data tables (the route's 7 columns) scroll sideways on phones instead of running off the screen */
 .fig-data summary { cursor: pointer; }
 .fig-data table { border-collapse: collapse; margin-top: 8px; font-variant-numeric: tabular-nums; }
 .fig-data th, .fig-data td { padding: 3px 12px 3px 0; text-align: left; border-bottom: 1px solid var(--hair); }
