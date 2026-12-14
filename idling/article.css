@@ -103,7 +103,7 @@ mark.todo { background: #fff1a8; color: #4d3b00; font-family: var(--sans); font-
 .rs-card .when { color: var(--gray); font-size: 13.5px; }
 .rs-card .co { font-weight: 700; font-size: 16.5px; margin: 1px 0 3px; }
 .rs-step.cur .rs-card { border-left-color: var(--accent); }
-.rs-card .rs-punch { margin-top: 6px; font-size: 21px; line-height: 1.2; font-weight: 700; color: var(--accent-text); }  /* last card's payoff line */
+.rs-card .rs-punch { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }  /* last card's payoff phrase */
 .rs-svg .rs-head { fill: var(--ink); stroke: var(--map-land); stroke-width: 2; opacity: 0; }
 .rs-svg .rs-head.on { opacity: 1; }
 .rs-svg .rs-dot .dot { fill: var(--accent); stroke: var(--map-water); stroke-width: 2; transition: r 0.2s, opacity 0.3s; }
