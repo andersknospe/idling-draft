@@ -166,6 +166,8 @@ mark.todo { background: #fff1a8; color: #4d3b00; font-family: var(--sans); font-
 .plot .cols.weekly { gap: 1px; }
 .plot .cols.weekly .col i { border-radius: 1px 1px 0 0; }
 .col.part i { opacity: 0.45; }  /* weeks still being filled in (pace chart) */
+#fig-pace .mk.row0 { top: -50px; }
+#fig-pace .mk span { white-space: normal; width: 10.5em; }  /* both labels left of their lines, wrapped, one row */
 .gl { position: absolute; left: 0; right: 0; border-top: 1px solid var(--hair); }
 .gl span { position: absolute; top: -8px; left: -24px; width: 18px; text-align: right; font-size: 12px; line-height: 1; color: var(--gray); }
 .mk { position: absolute; bottom: 0; border-left: 1.5px dashed var(--ink); z-index: 2; pointer-events: none; }
@@ -197,6 +199,8 @@ mark.todo { background: #fff1a8; color: #4d3b00; font-family: var(--sans); font-
   .plot { margin-top: 92px; }
   .mk.row0 { top: -88px; } .mk.row1 { top: -46px; }
   .col .x.minor { display: none; }  /* pace chart: only Jan. and July labels on phones */
+  #fig-pace .mk.row0 { top: -72px; }
+  #fig-pace .mk span { width: 8.5em; }
   .dark-frame { aspect-ratio: 1 / 1.25; min-height: 0; }
   .fig.wide { width: calc(100vw - 16px); }
 }
